@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JRA予想支援ダッシュボード</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #0284c7, #1e293b);
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+    header p {
+      margin: 4px 0 0;
+      font-size: 0.8rem;
+      color: #e2e8f0;
+    }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      color: var(--accent);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    select, input, button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+    }
+    button.secondary {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .kpi {
+      background: var(--card-2);
+      padding: 10px;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .kpi .label { font-size: 0.72rem; color: var(--muted); }
+    .kpi .val { font-size: 1rem; font-weight: 700; margin-top: 2px; }
+    .plus { color: var(--accent-2); }
+    .minus { color: var(--danger); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th, td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .table-wrap { overflow-x: auto; }
+    .bet-box {
+      background: var(--card-2);
+      border-left: 4px solid var(--accent);
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      margin-right: 6px;
+    }
+    .history-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+    }
+    .history-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .muted { color: var(--muted); font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>JRA予想支援ダッシュボード</h1>
+    <p>出走馬・買い目＆資金配分・過去レース結果＆収支履歴（2026年最新版）</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. レース選択・資金配分</h2>
+      <div class="grid-2">
+        <div>
+          <label for="raceSelect">対象レース</label>
+          <select id="raceSelect"></select>
+        </div>
+        <div>
+          <label for="budgetInput">投資予算（円）</label>
+          <input id="budgetInput" type="number" step="100" min="100" value="5000" />
+        </div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="label">総投資額</div>
+          <div id="totalStake" class="val">¥0</div>
+        </div>
+        <div class="kpi">
+          <div class="label">総払戻額</div>
+          <div id="totalReturn" class="val">¥0</div>
+        </div>
+        <div class="kpi">
+          <div class="label">累計損益</div>
+          <div id="totalProfit" class="val">¥0</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. 推奨買い目・資金配分（横書き）</h2>
+      <div id="betPlan" class="bet-box"></div>
+    </section>
+
+    <section class="card">
+      <h2>3. 全頭出走馬・予想オッズ</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>枠</th>
+              <th>馬番</th>
+              <th>馬名</th>
+              <th>騎手</th>
+              <th>単勝オッズ</th>
+              <th>印</th>
+            </tr>
+          </thead>
+          <tbody id="horseTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>4. 過去レース結果・オッズ・払戻・収支履歴</h2>
+      <div class="grid-2" style="margin-bottom: 12px;">
+        <div>
+          <label for="histRace">レース名</label>
+          <input id="histRace" type="text" placeholder="例：有馬記念（中山11R）" />
+        </div>
+        <div>
+          <label for="histDate">開催日</label>
+          <input id="histDate" type="date" value="2026-12-27" />
+        </div>
+        <div>
+          <label for="histBet">買い目・オッズメモ</label>
+          <input id="histBet" type="text" placeholder="例：馬連 3-7（8.4倍） 1,500円" />
+        </div>
+        <div>
+          <label for="histPayout">払戻金（円）※不的中は0</label>
+          <input id="histPayout" type="number" step="10" min="0" value="0" />
+        </div>
+      </div>
+      <button id="addHistoryBtn">収支履歴を追加</button>
+      <div id="historyList" style="margin-top: 14px;"></div>
+    </section>
+  </main>
+
+  <script>
+    const RACES = [
+      {
+        id: "arima-2026",
+        title: "有馬記念（G1・中山芝2500m・2026）",
+        picks: "◎3 レガレイラ / ○7 ダノンデサイル / ▲11 アーバンシック / △5 ベラジオオペラ",
+        bets: [
+          { label: "単勝 3", ratio: 0.3, odds: 3.4 },
+          { label: "馬連 3-7", ratio: 0.4, odds: 7.8 },
+          { label: "ワイド 3-11", ratio: 0.3, odds: 4.5 }
+        ],
+        horses: [
+          { gate: 1, num: 1, name: "ローシャムパーク", jockey: "戸崎圭太", odds: 14.2, mark: "☆" },
+          { gate: 2, num: 3, name: "レガレイラ", jockey: "ルメール", odds: 3.4, mark: "◎" },
+          { gate: 3, num: 5, name: "ベラジオオペラ", jockey: "横山和生", odds: 6.5, mark: "△" },
+          { gate: 4, num: 7, name: "ダノンデサイル", jockey: "横山典弘", odds: 4.1, mark: "○" },
+          { gate: 6, num: 11, name: "アーバンシック", jockey: "武豊", odds: 5.2, mark: "▲" },
+          { gate: 7, num: 14, name: "ジャスティンパレス", jockey: "鮫島克駿", odds: 11.8, mark: "△" }
+        ]
+      },
+      {
+        id: "hopeful-2026",
+        title: "ホープフルS（G1・中山芝2000m・2026）",
+        picks: "◎4 クロワデュノール / ○2 ジュタ / ▲8 ピコチャンブラック / △6 アスクシュタイン",
+        bets: [
+          { label: "単勝 4", ratio: 0.4, odds: 2.6 },
+          { label: "馬連 2-4", ratio: 0.35, odds: 6.2 },
+          { label: "ワイド 4-8", ratio: 0.25, odds: 3.8 }
+        ],
+        horses: [
+          { gate: 1, num: 2, name: "ジュタ", jockey: "坂井瑠星", odds: 5.4, mark: "○" },
+          { gate: 2, num: 4, name: "クロワデュノール", jockey: "北村友一", odds: 2.6, mark: "◎" },
+          { gate: 3, num: 6, name: "アスクシュタイン", jockey: "岩田望来", odds: 12.4, mark: "△" },
+          { gate: 4, num: 8, name: "ピコチャンブラック", jockey: "石橋脩", odds: 6.9, mark: "▲" }
+        ]
+      }
+    ];
+
+    const DEFAULT_HISTORY = [
+      {
+        id: "h-jc-2026",
+        race: "ジャパンカップ（東京11R）",
+        date: "2026-11-29",
+        betDetail: "馬連 1-8（オッズ 6.4倍） 2,000円 / ワイド 1-12（オッズ 3.9倍） 1,000円",
+        stake: 3000,
+        payout: 12800
+      },
+      {
+        id: "h-t12-2026",
+        race: "東京12R（3歳以上2勝クラス）",
+        date: "2026-11-29",
+        betDetail: "単勝 5（オッズ 4.2倍） 2,000円",
+        stake: 2000,
+        payout: 0
+      },
+      {
+        id: "h-n12-2026",
+        race: "中山12R（3歳以上2勝クラス）",
+        date: "2026-11-22",
+        betDetail: "ワイド 2-9（オッズ 5.1倍） 2,000円",
+        stake: 2000,
+        payout: 10200
+      },
+      {
+        id: "h-n11-2026",
+        race: "中山11R（キャピタルS・リステッド）",
+        date: "2026-11-22",
+        betDetail: "馬連 4-10（オッズ 9.0倍） 2,000円",
+        stake: 2000,
+        payout: 0
+      }
+    ];
+
+    const STORAGE_KEY = "jra_predictor_history_v1";
+    let historyData = loadHistory();
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [...DEFAULT_HISTORY];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_HISTORY];
+      } catch {
+        return [...DEFAULT_HISTORY];
+      }
+    }
+
+    function saveHistory() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(historyData));
+    }
+
+    function formatYen(n) {
+      const sign = n > 0 ? "+" : "";
+      return `${sign}¥${Number(n).toLocaleString("ja-JP")}`;
+    }
+
+    function renderRace() {
+      const raceId = document.getElementById("raceSelect").value;
+      const budget = Math.max(100, Number(document.getElementById("budgetInput").value) || 5000);
+      const race = RACES.find((r) => r.id === raceId) || RACES[0];
+
+      const allocations = race.bets.map((b) => {
+        const amt = Math.round((budget * b.ratio) / 100) * 100;
+        return `${b.label} ${amt.toLocaleString()}円（想定${b.odds}倍）`;
+      });
+
+      document.getElementById("betPlan").innerHTML = `
+        <div><span class="badge">印</span>${race.picks}</div>
+        <div style="margin-top: 8px;"><span class="badge">買い目・資金配分</span>${allocations.join(" ／ ")}</div>
+      `;
+
+      const tbody = document.getElementById("horseTableBody");
+      tbody.innerHTML = race.horses
+        .map(
+          (h) => `
+          <tr>
+            <td>${h.gate}枠</td>
+            <td>${h.num}</td>
+            <td>${h.name}</td>
+            <td>${h.jockey}</td>
+            <td>${h.odds.toFixed(1)}倍</td>
+            <td><strong>${h.mark}</strong></td>
+          </tr>
+        `
+        )
+        .join("");
+    }
+
+    function renderHistory() {
+      const listEl = document.getElementById("historyList");
+      let totalStake = 0;
+      let totalReturn = 0;
+
+      listEl.innerHTML = historyData
+        .map((item) => {
+          totalStake += item.stake;
+          totalReturn += item.payout;
+          const profit = item.payout - item.stake;
+          const cls = profit >= 0 ? "plus" : "minus";
+          return `
+            <div class="history-item">
+              <div class="history-head">
+                <span>${item.race} <span class="muted">(${item.date})</span></span>
+                <span class="${cls}">${formatYen(profit)}</span>
+              </div>
+              <div class="muted">${item.betDetail}</div>
+              <div style="margin-top: 4px; font-size: 0.82rem;">
+                投資: ¥${item.stake.toLocaleString()} ／ 払戻: ¥${item.payout.toLocaleString()}
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      const totalProfit = totalReturn - totalStake;
+      document.getElementById("totalStake").textContent = `¥${totalStake.toLocaleString()}`;
+      document.getElementById("totalReturn").textContent = `¥${totalReturn.toLocaleString()}`;
+      const profitEl = document.getElementById("totalProfit");
+      profitEl.textContent = formatYen(totalProfit);
+      profitEl.className = `val ${totalProfit >= 0 ? "plus" : "minus"}`;
+    }
+
+    function init() {
+      const select = document.getElementById("raceSelect");
+      select.innerHTML = RACES.map((r) => `<option value="${r.id}">${r.title}</option>`).join("");
+      select.addEventListener("change", renderRace);
+      document.getElementById("budgetInput").addEventListener("input", renderRace);
+
+      document.getElementById("addHistoryBtn").addEventListener("click", () => {
+        const raceName = document.getElementById("histRace").value.trim() || "指定レース";
+        const date = document.getElementById("histDate").value || "2026-12-10";
+        const betDetail = document.getElementById("histBet").value.trim() || "馬連・ワイド";
+        const payout = Math.max(0, Number(document.getElementById("histPayout").value) || 0);
+        const budget = Math.max(100, Number(document.getElementById("budgetInput").value) || 2000);
+
+        historyData.unshift({
+          id: `h-${Date.now()}`,
+          race: raceName,
+          date,
+          betDetail,
+          stake: budget,
+          payout
+        });
+        saveHistory();
+        renderHistory();
+        document.getElementById("histRace").value = "";
+        document.getElementById("histBet").value = "";
+        document.getElementById("histPayout").value = "0";
+      });
+
+      renderRace();
+      renderHistory();
+    }
+
+    init();
+  </script>
+</body>
+</html>
